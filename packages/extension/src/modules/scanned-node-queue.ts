@@ -95,6 +95,19 @@ function hasScannedNodesInQueue() {
   return scannedNodeQueue.length > 0
 }
 
+const IDLE_CALLBACK_OPTIONS: IdleRequestOptions = { timeout: 100 }
+const FALLBACK_TIME_SLICE_MS = 8
+
+function hasIdleBudget(deadline: IdleDeadline, sliceStart: number): boolean {
+  if (deadline.timeRemaining() > 1) {
+    return true
+  }
+
+  return Boolean(
+    deadline.didTimeout && performance.now() - sliceStart < FALLBACK_TIME_SLICE_MS
+  )
+}
+
 function processScannedNodesIdle(deadline: IdleDeadline) {
   if (!processNodeFn) {
     isProcessingScannedNodeQueue = false
@@ -102,14 +115,16 @@ function processScannedNodesIdle(deadline: IdleDeadline) {
   }
 
   if (shouldDeferProcessingFn?.()) {
-    requestIdleCallback(processScannedNodesIdle)
+    requestIdleCallback(processScannedNodesIdle, IDLE_CALLBACK_OPTIONS)
     return
   }
+
+  const sliceStart = performance.now()
 
   /**
    * Processes queued nodes in idle time slices to avoid blocking the UI thread.
    */
-  while (deadline.timeRemaining() > 1 && hasScannedNodesInQueue()) {
+  while (hasIdleBudget(deadline, sliceStart) && hasScannedNodesInQueue()) {
     const node = takeScannedNodeFromQueue()
     if (!node) {
       break
@@ -119,7 +134,7 @@ function processScannedNodesIdle(deadline: IdleDeadline) {
   }
 
   if (hasScannedNodesInQueue()) {
-    requestIdleCallback(processScannedNodesIdle)
+    requestIdleCallback(processScannedNodesIdle, IDLE_CALLBACK_OPTIONS)
   } else {
     isProcessingScannedNodeQueue = false
 
@@ -140,5 +155,5 @@ function scheduleProcessScannedNodes() {
   }
 
   isProcessingScannedNodeQueue = true
-  requestIdleCallback(processScannedNodesIdle)
+  requestIdleCallback(processScannedNodesIdle, IDLE_CALLBACK_OPTIONS)
 }

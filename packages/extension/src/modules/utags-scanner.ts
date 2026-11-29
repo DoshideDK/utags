@@ -23,6 +23,25 @@ const BUSINESS_ATTRIBUTES = [
 const MATCH_ATTR = 'data-utags-matched'
 
 const DEBUG = true
+const IDLE_CALLBACK_OPTIONS: IdleRequestOptions = { timeout: 100 }
+const FALLBACK_TIME_SLICE_MS = 8
+
+function hasIdleBudget(
+  deadline: IdleDeadline | undefined,
+  sliceStart: number
+): boolean {
+  if (!deadline) {
+    return true
+  }
+
+  if (deadline.timeRemaining() > 0) {
+    return true
+  }
+
+  return Boolean(
+    deadline.didTimeout && performance.now() - sliceStart < FALLBACK_TIME_SLICE_MS
+  )
+}
 const MAX_SCAN_DURATION = 8000
 
 export type UTagsScannerStats = {
@@ -400,7 +419,7 @@ export class UTagsScanner {
       this.isCleaning = true
       requestIdleCallback((d) => {
         this.cleanupDisconnectedNodes(d)
-      })
+      }, IDLE_CALLBACK_OPTIONS)
     }
 
     // 只有当所有任务（全量+增量）处理完后才回调
@@ -440,9 +459,10 @@ export class UTagsScanner {
    * 兜底清理：检查连通性及祖先排除状态
    */
   cleanupDisconnectedNodes(deadline: IdleDeadline) {
+    const sliceStart = performance.now()
     const iterator = this.results.values()
     let current = iterator.next()
-    while (!current.done && (deadline ? deadline.timeRemaining() > 1 : true)) {
+    while (!current.done && hasIdleBudget(deadline, sliceStart)) {
       const node = current.value
       // 断开连接或祖先被排除时均需移除
       if (!node.isConnected || this.checkExcluded(node)) {
@@ -464,7 +484,7 @@ export class UTagsScanner {
     } else {
       requestIdleCallback((d) => {
         this.cleanupDisconnectedNodes(d)
-      })
+      }, IDLE_CALLBACK_OPTIONS)
     }
   }
 
@@ -491,7 +511,10 @@ export class UTagsScanner {
       this.currentScanActiveTime = 0 // 初始化本次扫描的纯工作时间
       this.loopCount = 0
       this.currentScanNodesProcessed = 0
-      requestIdleCallback(this.processStack.bind(this) as IdleRequestCallback)
+      requestIdleCallback(
+        this.processStack.bind(this) as IdleRequestCallback,
+        IDLE_CALLBACK_OPTIONS
+      )
     }
   }
 
@@ -519,7 +542,7 @@ export class UTagsScanner {
       return
     }
 
-    while (deadline.timeRemaining() > 0) {
+    while (hasIdleBudget(deadline, cycleStart)) {
       let item: ScanTask | undefined
       let currentStackIsInitial = false
 
@@ -672,7 +695,10 @@ export class UTagsScanner {
     this.currentScanActiveTime += performance.now() - cycleStart
 
     if (this.initialStack.length > 0 || this.incrementalStack.length > 0) {
-      requestIdleCallback(this.processStack.bind(this) as IdleRequestCallback)
+      requestIdleCallback(
+        this.processStack.bind(this) as IdleRequestCallback,
+        IDLE_CALLBACK_OPTIONS
+      )
     } else {
       this.isScanning = false
       // 统计信息

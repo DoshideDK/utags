@@ -1437,9 +1437,15 @@ function hasTagPositionTargetsInQueue() {
   return tagPositionUpdateQueue.length > 0
 }
 
+const TAG_POSITION_IDLE_OPTIONS: IdleRequestOptions = { timeout: 100 }
+const TAG_POSITION_FALLBACK_SLICE_MS = 8
+
 function processTagPositionUpdatesIdle(deadline: IdleDeadline) {
+  const sliceStart = performance.now()
   while (
-    deadline.timeRemaining() > 1 &&
+    (deadline.timeRemaining() > 1 ||
+      (deadline.didTimeout &&
+        performance.now() - sliceStart < TAG_POSITION_FALLBACK_SLICE_MS)) &&
     !doc.hidden &&
     hasTagPositionTargetsInQueue()
   ) {
@@ -1456,7 +1462,10 @@ function processTagPositionUpdatesIdle(deadline: IdleDeadline) {
   }
 
   if (hasTagPositionTargetsInQueue()) {
-    requestIdleCallback(processTagPositionUpdatesIdle)
+    requestIdleCallback(
+      processTagPositionUpdatesIdle,
+      TAG_POSITION_IDLE_OPTIONS
+    )
     return
   }
 
@@ -1469,7 +1478,7 @@ function scheduleTagPositionUpdates() {
   }
 
   isProcessingTagPositionQueue = true
-  requestIdleCallback(processTagPositionUpdatesIdle)
+  requestIdleCallback(processTagPositionUpdatesIdle, TAG_POSITION_IDLE_OPTIONS)
 }
 
 function enqueueTagPositionUpdate(target: HTMLElement) {
