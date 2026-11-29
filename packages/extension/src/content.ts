@@ -1667,7 +1667,6 @@ async function main() {
       return
     }
 
-    displayTagsThrottled()
     postProcessThrottled()
 
     for (const delay of [200, 600, 1200]) {
