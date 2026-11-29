@@ -102,6 +102,8 @@ body {
   'menu.hideAllTags': '隱藏所有標籤',
   'menu.unhideAllTags': '取消隱藏所有標籤',
   'settings.enableQuickStar': '啟用快速添加星標',
+  'settings.quickStarDirectSave':
+    '快速星標直接收藏不彈窗（按住 Alt 點擊可彈窗編輯）',
   'settings.quickTags': '快捷標籤',
   'settings.quickTagsPlaceholder': '★, ⭐, 💎',
 }

@@ -12,10 +12,15 @@ import {
 import { splitTags } from 'utags-utils'
 
 import { i } from '../messages'
-import { saveTags } from '../storage/bookmarks'
+import { getBookmark, saveTags } from '../storage/bookmarks'
 import { getEmojiTags } from '../storage/tags'
 import { type NullOrUndefined, type UserTag, type UserTagMeta } from '../types'
-import { filterTags, sortTags } from '../utils'
+import {
+  containsStarRatingTag,
+  filterTags,
+  removeStarRatingTags,
+  sortTags,
+} from '../utils'
 import { type EventListenerManager } from '../utils/event-listener-manager'
 import { advancedPrompt } from './advanced-tag-manager'
 import { simplePrompt } from './simple-tag-manger'
@@ -176,43 +181,77 @@ function bindDocumentEventsInternal(
 
           isPromptShown = true
 
+          const isQuickStarDirectSave =
+            captainTag.classList.contains('utags_custom_btn') &&
+            Boolean(getSettingsValue(`quickStarDirectSave_${location.host}`)) &&
+            !event.altKey &&
+            !event.shiftKey
+
           setTimeout(async () => {
-            const key = captainTag.dataset.utags_key
-            const tags = captainTag.dataset.utags_tags || ''
-            const meta: UserTagMeta | undefined = captainTag.dataset.utags_meta
-              ? (JSON.parse(captainTag.dataset.utags_meta) as UserTagMeta)
-              : undefined
-            const myPrompt = getSettingsValue('useSimplePrompt')
-              ? simplePrompt
-              : advancedPrompt
-            const newTags = (await myPrompt(i('prompt.addTags'), tags)) as
-              | string
-              | NullOrUndefined
+            try {
+              const key = captainTag.dataset.utags_key
+              const tags = captainTag.dataset.utags_tags || ''
+              const meta: UserTagMeta | undefined = captainTag.dataset
+                .utags_meta
+                ? (JSON.parse(captainTag.dataset.utags_meta) as UserTagMeta)
+                : undefined
 
-            isPromptShown = false
+              if (isQuickStarDirectSave && key) {
+                const bookmark = getBookmark(key)
+                const currentTags = bookmark.tags || []
+                const hasStar = containsStarRatingTag(currentTags)
+                const toggledTags = hasStar
+                  ? removeStarRatingTags(currentTags)
+                  : ['★', ...currentTags]
+                const emojiTags = await getEmojiTags()
+                const newTagsArray = sortTags(
+                  filterTags(toggledTags, TAG_VISITED),
+                  emojiTags
+                )
 
-            captainTag.focus()
-            // eslint-disable-next-line eqeqeq
-            if (key && newTags != undefined) {
-              const emojiTags = await getEmojiTags()
-              const newTagsArray = sortTags(
-                filterTags(splitTags(newTags), TAG_VISITED),
-                emojiTags
-              )
+                await saveTags(key, newTagsArray, meta)
 
-              if (
-                tags.includes(TAG_VISITED) &&
-                !newTags.includes(TAG_VISITED)
-              ) {
-                removeVisited(key)
-              } else if (
-                !tags.includes(TAG_VISITED) &&
-                newTags.includes(TAG_VISITED)
-              ) {
-                addVisited(key)
+                const nextHasStar = !hasStar
+                const nextTobeTags = nextHasStar
+                  ? removeStarRatingTags(newTagsArray)
+                  : ['★', ...newTagsArray]
+                captainTag.dataset.utags_tags = nextTobeTags.join(',')
+                captainTag.classList.toggle('starred', nextHasStar)
+                return
               }
 
-              await saveTags(key, newTagsArray, meta)
+              const myPrompt = getSettingsValue('useSimplePrompt')
+                ? simplePrompt
+                : advancedPrompt
+              const newTags = (await myPrompt(i('prompt.addTags'), tags)) as
+                | string
+                | NullOrUndefined
+
+              captainTag.focus()
+              // eslint-disable-next-line eqeqeq
+              if (key && newTags != undefined) {
+                const emojiTags = await getEmojiTags()
+                const newTagsArray = sortTags(
+                  filterTags(splitTags(newTags), TAG_VISITED),
+                  emojiTags
+                )
+
+                if (
+                  tags.includes(TAG_VISITED) &&
+                  !newTags.includes(TAG_VISITED)
+                ) {
+                  removeVisited(key)
+                } else if (
+                  !tags.includes(TAG_VISITED) &&
+                  newTags.includes(TAG_VISITED)
+                ) {
+                  addVisited(key)
+                }
+
+                await saveTags(key, newTagsArray, meta)
+              }
+            } finally {
+              isPromptShown = false
             }
           })
         } else if (textTag) {

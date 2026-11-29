@@ -105,6 +105,8 @@ body {
   'settings.quickTags': 'Quick Tags',
   'settings.quickTagsPlaceholder': '★, ⭐, 💎',
   'settings.enableQuickStar': 'Enable quick star adding',
+  'settings.quickStarDirectSave':
+    'Quick star saves directly without popup (Alt+Click to open popup)',
 }
 
 export default messages

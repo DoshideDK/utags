@@ -2605,6 +2605,8 @@
     "settings.quickTags": "Quick Tags",
     "settings.quickTagsPlaceholder": "\u2605, \u2B50, \u{1F48E}",
     "settings.enableQuickStar": "Enable quick star adding",
+    "settings.quickStarDirectSave":
+      "Quick star saves directly without popup (Alt+Click to open popup)",
   }
   var en_default2 = messages15
   var messages16 = {
@@ -3285,6 +3287,8 @@
     "settings.quickTagsPlaceholder": "\u2605, \u2B50, \u{1F48E}",
     "settings.enableQuickStar":
       "\u542F\u7528\u5FEB\u901F\u6DFB\u52A0\u661F\u6807",
+    "settings.quickStarDirectSave":
+      "\u5FEB\u901F\u661F\u6807\u76F4\u63A5\u6536\u85CF\u4E0D\u5F39\u7A97\uFF08\u6309\u4F4F Alt \u70B9\u51FB\u53EF\u5F39\u7A97\u7F16\u8F91\uFF09",
   }
   var zh_cn_default2 = messages24
   var messages25 = {
@@ -3360,6 +3364,8 @@
     "menu.unhideAllTags": "\u53D6\u6D88\u96B1\u85CF\u6240\u6709\u6A19\u7C64",
     "settings.enableQuickStar":
       "\u555F\u7528\u5FEB\u901F\u6DFB\u52A0\u661F\u6A19",
+    "settings.quickStarDirectSave":
+      "\u5FEB\u901F\u661F\u6A19\u76F4\u63A5\u6536\u85CF\u4E0D\u5F48\u7A97\uFF08\u6309\u4F4F Alt \u9EDE\u64CA\u53EF\u5F48\u7A97\u7DE8\u8F2F\uFF09",
     "settings.quickTags": "\u5FEB\u6377\u6A19\u7C64",
     "settings.quickTagsPlaceholder": "\u2605, \u2B50, \u{1F48E}",
   }
@@ -3437,6 +3443,8 @@
     "menu.unhideAllTags": "\u53D6\u6D88\u96B1\u85CF\u6240\u6709\u6A19\u7C64",
     "settings.enableQuickStar":
       "\u555F\u7528\u5FEB\u901F\u65B0\u589E\u661F\u6A19",
+    "settings.quickStarDirectSave":
+      "\u5FEB\u901F\u661F\u6A19\u76F4\u63A5\u6536\u85CF\u4E0D\u5F48\u7A97\uFF08\u6309\u4F4F Alt \u9EDE\u64CA\u53EF\u5F48\u7A97\u7DE8\u8F2F\uFF09",
     "settings.quickTags": "\u5FEB\u6377\u6A19\u7C64",
     "settings.quickTagsPlaceholder": "\u2605, \u2B50, \u{1F48E}",
   }
@@ -4668,36 +4676,67 @@
               return
             }
             isPromptShown = true
+            const isQuickStarDirectSave =
+              captainTag.classList.contains("utags_custom_btn") &&
+              Boolean(
+                getSettingsValue("quickStarDirectSave_".concat(location.host))
+              ) &&
+              !event.altKey &&
+              !event.shiftKey
             setTimeout(async () => {
-              const key = captainTag.dataset.utags_key
-              const tags = captainTag.dataset.utags_tags || ""
-              const meta = captainTag.dataset.utags_meta
-                ? JSON.parse(captainTag.dataset.utags_meta)
-                : void 0
-              const myPrompt = getSettingsValue("useSimplePrompt")
-                ? simplePrompt
-                : advancedPrompt
-              const newTags = await myPrompt(i2("prompt.addTags"), tags)
-              isPromptShown = false
-              captainTag.focus()
-              if (key && newTags != void 0) {
-                const emojiTags3 = await getEmojiTags()
-                const newTagsArray = sortTags(
-                  filterTags(splitTags(newTags), TAG_VISITED),
-                  emojiTags3
-                )
-                if (
-                  tags.includes(TAG_VISITED) &&
-                  !newTags.includes(TAG_VISITED)
-                ) {
-                  removeVisited(key)
-                } else if (
-                  !tags.includes(TAG_VISITED) &&
-                  newTags.includes(TAG_VISITED)
-                ) {
-                  addVisited(key)
+              try {
+                const key = captainTag.dataset.utags_key
+                const tags = captainTag.dataset.utags_tags || ""
+                const meta = captainTag.dataset.utags_meta
+                  ? JSON.parse(captainTag.dataset.utags_meta)
+                  : void 0
+                if (isQuickStarDirectSave && key) {
+                  const bookmark = getBookmark(key)
+                  const currentTags2 = bookmark.tags || []
+                  const hasStar = containsStarRatingTag(currentTags2)
+                  const toggledTags = hasStar
+                    ? removeStarRatingTags(currentTags2)
+                    : ["\u2605", ...currentTags2]
+                  const emojiTags3 = await getEmojiTags()
+                  const newTagsArray = sortTags(
+                    filterTags(toggledTags, TAG_VISITED),
+                    emojiTags3
+                  )
+                  await saveTags(key, newTagsArray, meta)
+                  const nextHasStar = !hasStar
+                  const nextTobeTags = nextHasStar
+                    ? removeStarRatingTags(newTagsArray)
+                    : ["\u2605", ...newTagsArray]
+                  captainTag.dataset.utags_tags = nextTobeTags.join(",")
+                  captainTag.classList.toggle("starred", nextHasStar)
+                  return
                 }
-                await saveTags(key, newTagsArray, meta)
+                const myPrompt = getSettingsValue("useSimplePrompt")
+                  ? simplePrompt
+                  : advancedPrompt
+                const newTags = await myPrompt(i2("prompt.addTags"), tags)
+                captainTag.focus()
+                if (key && newTags != void 0) {
+                  const emojiTags3 = await getEmojiTags()
+                  const newTagsArray = sortTags(
+                    filterTags(splitTags(newTags), TAG_VISITED),
+                    emojiTags3
+                  )
+                  if (
+                    tags.includes(TAG_VISITED) &&
+                    !newTags.includes(TAG_VISITED)
+                  ) {
+                    removeVisited(key)
+                  } else if (
+                    !tags.includes(TAG_VISITED) &&
+                    newTags.includes(TAG_VISITED)
+                  ) {
+                    addVisited(key)
+                  }
+                  await saveTags(key, newTagsArray, meta)
+                }
+              } finally {
+                isPromptShown = false
               }
             })
           } else if (textTag) {
@@ -12459,6 +12498,11 @@
                 defaultValue: true,
                 group: ++groupNumber,
               },
+              ["quickStarDirectSave_".concat(host2)]: {
+                title: i2("settings.quickStarDirectSave"),
+                defaultValue: true,
+                group: groupNumber,
+              },
             }
           : {}
       ),
@@ -13417,6 +13461,17 @@
           if (!isAvailableOnCurrentSite() && item) {
             item.style.display = "none"
             item.parentElement.style.display = "none"
+          }
+          item = $(
+            '[data-key="quickStarDirectSave_'.concat(host2, '"]'),
+            settingsMainView
+          )
+          if (item) {
+            item.style.display = getSettingsValue(
+              "enableQuickStar_".concat(host2)
+            )
+              ? "flex"
+              : "none"
           }
           item = $(
             '[data-key="displayEffectOfTheVisitedContent_'.concat(host2, '"]'),

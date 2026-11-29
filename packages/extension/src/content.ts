@@ -233,6 +233,11 @@ const getSettingsTable = (): SettingsTable => {
             defaultValue: true,
             group: ++groupNumber,
           },
+          [`quickStarDirectSave_${host}`]: {
+            title: i('settings.quickStarDirectSave'),
+            defaultValue: true,
+            group: groupNumber,
+          },
         }
       : {}),
 
@@ -1532,6 +1537,16 @@ async function main() {
         if (!isAvailableOnCurrentSite() && item) {
           item.style.display = 'none'
           item.parentElement!.style.display = 'none'
+        }
+
+        item = $(
+          `[data-key="quickStarDirectSave_${host}"]`,
+          settingsMainView
+        )
+        if (item) {
+          item.style.display = getSettingsValue(`enableQuickStar_${host}`)
+            ? 'flex'
+            : 'none'
         }
 
         item = $(

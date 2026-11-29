@@ -104,6 +104,8 @@ body {
   'settings.quickTags': '快捷标签',
   'settings.quickTagsPlaceholder': '★, ⭐, 💎',
   'settings.enableQuickStar': '启用快速添加星标',
+  'settings.quickStarDirectSave':
+    '快速星标直接收藏不弹窗（按住 Alt 点击可弹窗编辑）',
 }
 
 export default messages
