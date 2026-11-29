@@ -996,27 +996,40 @@ async function displayTags() {
 }
 
 const displayTagsThrottled = throttle(displayTags, 500)
+const postProcessThrottled = throttle(postProcess, 150)
+let isStorageInitialized = false
 
 async function initStorage() {
   await initBookmarksStore()
   await initSyncAdapter()
+  isStorageInitialized = true
 
   ensureCombinedStyleForDocument()
 
   // Enable queue-based processing only after storage is fully initialized.
   // This ensures that tag data is available when processing scanned nodes.
   setScannedNodeProcessingEnabled(!doc.hidden)
+  if (!doc.hidden) {
+    postProcessThrottled()
+  }
 
   eventManager.addEventListener(doc, 'visibilitychange', () => {
     setScannedNodeProcessingEnabled(!doc.hidden)
+    if (!doc.hidden) {
+      postProcessThrottled()
+    }
   })
 
   const onStorageChange = () => {
     console.log('Storage updated, hidden -', doc.hidden)
-    if (!doc.hidden && lastScannerResult.length > 0) {
-      console.log('Start re-display tags')
-      // Re-queue all scanned nodes so they can be re-rendered with latest data.
-      enqueueScannedNodes(lastScannerResult)
+    if (!doc.hidden) {
+      if (lastScannerResult.length > 0) {
+        console.log('Start re-display tags')
+        // Re-queue all scanned nodes so they can be re-rendered with latest data.
+        enqueueScannedNodes(lastScannerResult)
+      }
+
+      postProcessThrottled()
     }
 
     // Update memu commands
@@ -1633,6 +1646,32 @@ async function main() {
 
   // For SPA navigation
   let lastLocation = location.href
+  let spaPostProcessTimers: Array<ReturnType<typeof setTimeout>> = []
+  const schedulePostProcessAfterNavigation = () => {
+    for (const timerId of spaPostProcessTimers) {
+      clearTimeout(timerId)
+    }
+
+    spaPostProcessTimers = []
+
+    if (!isStorageInitialized || doc.hidden) {
+      return
+    }
+
+    displayTagsThrottled()
+    postProcessThrottled()
+
+    for (const delay of [200, 600, 1200]) {
+      spaPostProcessTimers.push(
+        setTimeout(() => {
+          if (!doc.hidden) {
+            postProcess()
+          }
+        }, delay)
+      )
+    }
+  }
+
   eventManager.addEventListener(globalThis, 'locationchange', () => {
     if (lastLocation === location.href) {
       return
@@ -1640,6 +1679,7 @@ async function main() {
 
     lastLocation = location.href
     void updateAddTagsToCurrentPageMenuCommand()
+    schedulePostProcessAfterNavigation()
   })
 
   // Add cleanup mechanism for page unload
@@ -1781,6 +1821,9 @@ if (
     onScanCompleted(nodes) {
       console.debug('Scan completed', nodes.length)
       lastScannerResult = nodes
+      if (isStorageInitialized && !doc.hidden) {
+        postProcessThrottled()
+      }
     },
   })
 
