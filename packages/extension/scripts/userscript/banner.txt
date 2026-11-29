@@ -40,6 +40,8 @@
 // @connect              dav.jianguoyun.com
 // @connect              localhost
 // @connect              *
+// @updateURL            https://raw.githubusercontent.com/DoshideDK/utags/main/packages/extension/build/userscript-prod/utags.user.js
+// @downloadURL          https://raw.githubusercontent.com/DoshideDK/utags/main/packages/extension/build/userscript-prod/utags.user.js
 // @run-at               document-start
 // ==/UserScript==
 //
